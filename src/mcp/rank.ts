@@ -46,6 +46,9 @@ export const RANKING = {
     show: { 1080: 350 * MB, 720: 180 * MB },
     anime: { 1080: 200 * MB, 720: 100 * MB },
   } satisfies Record<MediaType, { 1080: number; 720: number }>,
+  // A season that does not say how many episodes it has is taken to have at
+  // least this many, or one mislabeled episode would pass for all of them.
+  minSeasonEpisodes: 3,
   resolutionScore: { 480: 0, 720: 3, 1080: 6, 2160: 9 } satisfies Record<Resolution, number>,
   sourceScore: {
     HDTV: 0,
@@ -152,7 +155,7 @@ function fitNumbering(release: Release, request: MediaRequest): Fit | string {
 function tooSmall(release: Release, sizeBytes: number, type: MediaType): boolean {
   if (sizeBytes <= 0 || release.resolution === undefined || release.resolution === 480) return false;
   const floor = RANKING.floor[type][release.resolution === 720 ? 720 : 1080];
-  const episodes = release.episodeEnd !== undefined ? release.episodeEnd - release.episode! + 1 : 1;
+  const episodes = release.episodeEnd !== undefined ? release.episodeEnd - release.episode! + 1 : release.pack ? RANKING.minSeasonEpisodes : 1;
   return sizeBytes / episodes / RANKING.codecFactor[release.codec ?? "x264"] < floor;
 }
 

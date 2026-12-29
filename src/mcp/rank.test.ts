@@ -153,6 +153,11 @@ describe("episodes and packs", () => {
     expect(rankReleases({ title: "The Wire", type: "show" }, [row("The Wire S01 1080p", 20)]).nextStep).toBe("ask_user");
   });
 
+  it("does not take one mislabeled episode for a whole season", () => {
+    const pack = row("The Wire S01 1080p x265", 7);
+    expect(chosen(episode({ episode: undefined }), [row("The Wire S01 1080p x265", 0.5), pack])).toBe(pack);
+  });
+
   it("holds a pack to the floor for each episode", () => {
     const r = rankReleases(anime({ episode: undefined, season: 1 }), [row("Frieren (01-28) 1080p", 2)]);
     expect(r.nearMatches[0]?.why).toContain("too small");
