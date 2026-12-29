@@ -10,8 +10,12 @@ function tag(item: string, name: string): string {
   return item.match(new RegExp(`<${name}>(?:<!\\[CDATA\\[)?(.*?)(?:\\]\\]>)?</${name}>`, "s"))?.[1]?.trim() ?? "";
 }
 
-async function search(query: string, opts: SearchOptions = {}): Promise<TorrentResult[]> {
-  const params = new URLSearchParams({ page: "rss", q: query.trim(), c: "0_0", f: "0" });
+async function searchIn(
+  category: string,
+  query: string,
+  opts: SearchOptions = {},
+): Promise<TorrentResult[]> {
+  const params = new URLSearchParams({ page: "rss", q: query.trim(), c: category, f: "0" });
   const res = await fetchResilient(`${BASE}?${params.toString()}`, {
     headers: { "User-Agent": USER_AGENT },
     signal: opts.signal,
@@ -47,5 +51,18 @@ export const nyaa: Source = {
   groups: ["Anime"],
   homepage: "https://nyaa.si",
   reportsHealth: true,
-  search,
+  search: (query, opts) => searchIn("0_0", query, opts ?? {}),
+};
+
+// Anime-only Nyaa for the MCP server: the general search walks every category
+// (c=0_0), which buries episodes under live-action and audio rows. Kept out of
+// SOURCES so the TUI's list stays as it is; the shared id cannot clash on cache
+// keys because nothing runs both in one process.
+export const nyaaAnime: Source = {
+  id: "nyaa",
+  label: "Nyaa",
+  groups: ["Anime"],
+  homepage: "https://nyaa.si",
+  reportsHealth: true,
+  search: (query, opts) => searchIn("1_0", query, opts ?? {}),
 };
