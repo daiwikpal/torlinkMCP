@@ -1,5 +1,6 @@
 import { fetchResilient, HttpError, USER_AGENT } from "../util/net";
 import { buildMagnet } from "./magnet";
+import { imdbIdsFor } from "./tvmaze";
 import type { SearchOptions, Source, TorrentResult } from "./types";
 
 const API = "https://eztvx.to/api/get-torrents";
@@ -9,14 +10,14 @@ const API = "https://eztvx.to/api/get-torrents";
 // of them answering with the same unfiltered latest page -- and the HTML search
 // route is behind Cloudflare on every mirror (eztvx.to, eztv.re, eztv.wf,
 // eztv.tf, eztv.yt, eztv1.xyz all answer /search/ with 403 "Just a moment").
-// So a show name has to become an imdb_id before EZTV can answer it, and the
-// only place to get that mapping without reaching for another service is EZTV's
-// own feed: every row carries its show's imdb_id. Match the query against the
-// recent feed, then ask for the shows it matched by id, which returns the whole
-// catalogue rather than the couple of days the feed itself spans.
+// So a show name has to become an imdb_id before EZTV can answer it. TVMaze
+// (tvmaze.ts) knows that mapping for nearly every show. Where it does not, or
+// is down, EZTV's own feed is the fallback: every row carries its show's
+// imdb_id, but the feed only spans a couple of days.
 const PAGE_LIMIT = 100; // above 100 the API quietly answers with 30
 const INDEX_PAGES = 10; // ~1000 rows, ~250 distinct shows, ~2.5 days of releases
 const MAX_SHOWS = 2;
+const MAX_PAGES = 10; // of one show's catalogue, newest first
 const MAX_RESULTS = 100; // one API page's worth, like every other query here
 
 // The recent feed is the same for every query, so it is fetched once and shared
@@ -37,6 +38,7 @@ interface EztvTorrent {
   date_released_unix?: number;
 }
 interface EztvResponse {
+  torrents_count?: number;
   torrents?: EztvTorrent[];
 }
 
@@ -44,7 +46,7 @@ async function fetchPage(
   params: Record<string, string>,
   opts: SearchOptions,
   retries: number,
-): Promise<EztvTorrent[]> {
+): Promise<{ rows: EztvTorrent[]; total: number }> {
   const qs = new URLSearchParams({ limit: String(PAGE_LIMIT), ...params });
   const res = await fetchResilient(`${API}?${qs.toString()}`, {
     headers: { "User-Agent": USER_AGENT },
@@ -53,7 +55,20 @@ async function fetchPage(
   });
   if (!res.ok) throw new HttpError(res.status, `EZTV returned ${res.status}`);
   const json = (await res.json()) as EztvResponse;
-  return json.torrents ?? [];
+  return { rows: json.torrents ?? [], total: Number(json.torrents_count) || 0 };
+}
+
+// Everything EZTV has for one show, up to MAX_PAGES. A first page that fails
+// says EZTV is unreachable; a later one only makes the answer shorter.
+async function catalogue(imdb_id: string, opts: SearchOptions): Promise<EztvTorrent[]> {
+  const first = await fetchPage({ page: "1", imdb_id }, opts, 1);
+  const pages = Math.min(Math.ceil(first.total / PAGE_LIMIT), MAX_PAGES);
+  const rest = await Promise.all(
+    Array.from({ length: Math.max(pages - 1, 0) }, (_, i) =>
+      fetchPage({ page: String(i + 2), imdb_id }, opts, 0).then(({ rows }) => rows, () => []),
+    ),
+  );
+  return [...first.rows, ...rest.flat()];
 }
 
 async function recentIndex(opts: SearchOptions): Promise<EztvTorrent[]> {
@@ -64,7 +79,7 @@ async function recentIndex(opts: SearchOptions): Promise<EztvTorrent[]> {
   // whether the source is reachable at all. The deeper pages only widen the
   // window, so one of them failing narrows the search instead of breaking it.
   const pages = Array.from({ length: INDEX_PAGES }, (_, i) =>
-    fetchPage({ page: String(i + 1) }, opts, i === 0 ? 1 : 0),
+    fetchPage({ page: String(i + 1) }, opts, i === 0 ? 1 : 0).then(({ rows }) => rows),
   );
   const guarded = pages.map((p, i) => (i === 0 ? p : p.catch(() => [] as EztvTorrent[])));
   const rows = (await Promise.all(guarded)).flat();
@@ -120,17 +135,30 @@ function showIdsOf(hits: EztvTorrent[]): string[] {
   return ids;
 }
 
-async function search(query: string, opts: SearchOptions = {}): Promise<TorrentResult[]> {
-  const q = query.trim();
-  if (!q) return [];
+// "Severance S01E02" is a show, a season and an episode; the last two are
+// optional.
+function splitQuery(q: string): { show: string; season?: number; episode?: number } {
+  const m = /^(.+?)\s+S(\d{1,2})(?:E(\d{1,4}))?$/i.exec(q);
+  if (!m) return { show: q };
+  return { show: m[1]!, season: Number(m[2]), ...(m[3] ? { episode: Number(m[3]) } : {}) };
+}
 
+// A pack of the season is kept for an episode as well, since it holds it.
+function isPart(t: EztvTorrent, season?: number, episode?: number): boolean {
+  if (season === undefined) return true;
+  const m = /\bS(\d{1,2})(?:[ .]?E(\d{1,4}))?/i.exec(t.title || t.filename || "");
+  if (!m || Number(m[1]) !== season) return false;
+  return episode === undefined || m[2] === undefined || Number(m[2]) === episode;
+}
+
+async function searchRecent(q: string, opts: SearchOptions): Promise<TorrentResult[]> {
   const tokens = q.toLowerCase().split(/\s+/).filter(Boolean);
   const recent = await recentIndex(opts);
   const hits = recent.filter((t) => matches(t, tokens));
 
   const catalogues = await Promise.all(
     showIdsOf(hits).map((imdb_id) =>
-      fetchPage({ page: "1", imdb_id }, opts, 0).catch(() => [] as EztvTorrent[]),
+      fetchPage({ page: "1", imdb_id }, opts, 0).then(({ rows }) => rows, () => []),
     ),
   );
 
@@ -138,6 +166,20 @@ async function search(query: string, opts: SearchOptions = {}): Promise<TorrentR
   return toResults(rows)
     .sort((a, b) => b.seeders - a.seeders)
     .slice(0, MAX_RESULTS);
+}
+
+async function search(query: string, opts: SearchOptions = {}): Promise<TorrentResult[]> {
+  const q = query.trim();
+  if (!q) return [];
+
+  const { show, season, episode } = splitQuery(q);
+  const ids = await imdbIdsFor(show, opts);
+  const rows = (await Promise.all(ids.map((id) => catalogue(id, opts)))).flat();
+  // The id already says which show a row is, so its name is not checked again:
+  // EZTV writes Greys Anatomy where the query says Grey's.
+  const found = toResults(rows.filter((t) => isPart(t, season, episode)));
+  if (found.length > 0) return found.sort((a, b) => b.seeders - a.seeders);
+  return rows.length > 0 ? [] : searchRecent(q, opts);
 }
 
 export const eztv: Source = {

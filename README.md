@@ -67,6 +67,10 @@ claude mcp add torlink -- /ABSOLUTE/PATH/TO/node /ABSOLUTE/PATH/TO/torlink/dist/
 - **trackers** — extra trackers every download gets, on top of the magnet's own.
 - **indexers** — your own RSS/Atom search feeds, searched beside the built-ins (YTS, TPB, EZTV, BitTorrented, Nyaa, SubsPlease). If every built-in fails, add your own here — `torlnk help config`.
 
+## TV shows
+
+EZTV can only be asked for a show by its IMDb id, so torlink looks the title up on [TVMaze](https://www.tvmaze.com) first (free, no account; it sees the show's name). Data from TVMaze is licensed [CC BY-SA](https://creativecommons.org/licenses/by-sa/4.0/).
+
 ## VPN / interface binding
 
 Bind all traffic (searches + workers) to one interface or its IPv4 — a VPN tunnel:

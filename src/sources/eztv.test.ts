@@ -7,6 +7,9 @@ vi.mock("../util/net", async (importOriginal) => {
   return { ...actual, fetchResilient: mockFetch };
 });
 
+const mockIds = vi.fn<(show: string) => Promise<string[]>>();
+vi.mock("./tvmaze", () => ({ imdbIdsFor: mockIds }));
+
 const ok = (torrents: unknown[]): Response =>
   ({ ok: true, status: 200, json: async () => ({ torrents }) }) as unknown as Response;
 
@@ -50,9 +53,10 @@ const JUDY_OLD = row("Judy Justice S01E01 720p WEB h264", "b".repeat(40));
 
 beforeEach(() => {
   mockFetch.mockReset();
+  mockIds.mockReset().mockResolvedValue([]);
 });
 
-describe("eztv search", () => {
+describe("eztv search, when TVMaze has no id", () => {
   it("answers an empty query without asking for anything (no browse path)", async () => {
     respond(() => [JUDY]);
     const eztv = await freshEztv();
@@ -119,5 +123,61 @@ describe("eztv search", () => {
 
     // Only the catalogue request, never the ten index pages again.
     expect(mockFetch.mock.calls.length - afterFirst).toBe(1);
+  });
+});
+
+describe("eztv search by TVMaze's id", () => {
+  const E2 = row("Severance S01E02 1080p WEB", "c".repeat(40));
+  const E3 = row("Severance S01E03 1080p WEB", "d".repeat(40));
+  const PACK = row("Severance S01 1080p BluRay", "e".repeat(40));
+  const S2E2 = row("Severance S02E02 1080p WEB", "f".repeat(40));
+  const names = (res: { name: string }[]) => res.map((r) => r.name).sort();
+
+  beforeEach(() => {
+    mockIds.mockResolvedValue(["11280740"]);
+  });
+
+  it("looks the show up without its episode, and never reads the feed", async () => {
+    respond(() => [E2, E3, PACK, S2E2]);
+    const eztv = await freshEztv();
+
+    const res = await eztv.search("Severance S01E02");
+
+    expect(mockIds.mock.calls[0]![0]).toBe("Severance");
+    expect(names(res)).toEqual([PACK.title, E2.title].sort());
+    expect(urls()).toHaveLength(1);
+    expect(urls()[0]).toContain("imdb_id=11280740");
+  });
+
+  it("keeps a whole season, or the whole show", async () => {
+    respond(() => [E2, E3, PACK, S2E2]);
+    const eztv = await freshEztv();
+
+    expect(await eztv.search("Severance S01")).toHaveLength(3);
+    expect(await eztv.search("Severance")).toHaveLength(4);
+  });
+
+  it("reads the later pages of a long catalogue, and survives losing one", async () => {
+    mockFetch.mockImplementation(async (url: string) => {
+      const page = new URL(url).searchParams.get("page");
+      if (page === "2") return { ok: false, status: 503 };
+      return { ok: true, status: 200, json: async () => ({ torrents_count: 250, torrents: page === "3" ? [E2] : [S2E2] }) };
+    });
+    const eztv = await freshEztv();
+
+    expect(names(await eztv.search("Severance S01E02"))).toEqual([E2.title]);
+    expect(urls()).toHaveLength(3);
+  });
+
+  it("reports EZTV being unreachable rather than no results", async () => {
+    respond(() => 403);
+    const eztv = await freshEztv();
+    await expect(eztv.search("Severance S01E02")).rejects.toThrow(/403/);
+  });
+
+  it("falls back to the feed when EZTV has nothing under that id", async () => {
+    respond((page, imdbId) => (imdbId === null && page === 1 ? [E2] : []));
+    const eztv = await freshEztv();
+    expect(names(await eztv.search("Severance S01E02"))).toEqual([E2.title]);
   });
 });
