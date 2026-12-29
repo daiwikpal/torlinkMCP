@@ -75,6 +75,9 @@ declare module "webtorrent" {
     tracker?: boolean | { wrtc?: boolean };
     torrentPort?: number;
     dhtPort?: number;
+    // Outgoing throttle, bytes per second (tests lean on it to slow a local
+    // seeder enough to catch a transfer mid-flight).
+    uploadLimit?: number;
     lsd?: boolean;
     natPmp?: boolean;
     natUpnp?: boolean | "permanent";

@@ -711,6 +711,22 @@ export class TorrentEngine {
   }
 
   destroy(): void {
+    // Never block shutdown on webtorrent's async teardown: closeEngine hands
+    // the client destroy to a later tick and the OS reclaims the sockets if we
+    // exit first.
+    void this.closeEngine();
+  }
+
+  // The one caller that can wait: an mcp worker's whole job is this torrent,
+  // so it can afford to see the client really let go before exiting. Resolves
+  // once every client is gone, earlier rebuild teardowns included.
+  async close(): Promise<void> {
+    await this.teardown;
+    await this.closeEngine();
+  }
+
+  // Everything destroy() does, returning the client's gone promise for close().
+  private closeEngine(): Promise<void> {
     this.generation++;
     this.stopGuard?.();
     this.stopGuard = null;
@@ -725,11 +741,9 @@ export class TorrentEngine {
     this.registry.clear();
     this.torrents.clear();
     this.noTurns();
-    // Never block shutdown on webtorrent's async teardown: hand off the client
-    // destroy to a later tick and let the OS reclaim sockets if we exit first.
     const client = this.client;
     this.client = null;
-    if (!client) return;
+    if (!client) return Promise.resolve();
     const gone = new Promise<void>((resolve) => {
       setImmediate(() => {
         try {
@@ -748,5 +762,6 @@ export class TorrentEngine {
         });
       });
     }
+    return gone;
   }
 }

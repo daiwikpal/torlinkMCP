@@ -727,3 +727,21 @@ describe("TorrentEngine seed checks", () => {
     engine.destroy();
   });
 });
+
+describe("TorrentEngine.close", () => {
+  it("resolves right away when no client was ever built", async () => {
+    const { TorrentEngine } = await import("./engine");
+    const engine = new TorrentEngine();
+    await expect(engine.close()).resolves.toBeUndefined();
+  });
+
+  it("waits for the client to let go, where destroy() does not", async () => {
+    const { TorrentEngine } = await import("./engine");
+    const engine = new TorrentEngine();
+    engine.add("x", "magnet:?xt=urn:btih:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "/downloads", {});
+    const closed = engine.close();
+    expect(clients[0]!.destroyed).toBe(false);
+    await closed;
+    expect(clients[0]!.destroyed).toBe(true);
+  });
+});
