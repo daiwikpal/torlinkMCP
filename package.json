@@ -1,48 +1,40 @@
 {
   "name": "torlnk",
   "version": "1.13.0",
-  "description": "A sleek, zero-setup torrent finder and downloader that lives right in your terminal.",
+  "description": "A BitTorrent MCP server: search for releases and download them, from any MCP client.",
   "type": "module",
   "bin": {
     "torlnk": "./dist/cli.cjs"
   },
   "files": [
     "dist",
-    "preview",
     "scripts/ensure-webrtc.cjs"
   ],
   "engines": {
     "node": ">=22"
   },
   "scripts": {
-    "dev": "tsx src/index.tsx",
     "build": "tsup",
     "postbuild": "node scripts/postbuild.cjs",
-    "start": "node dist/index.js",
+    "start": "node dist/cli.cjs mcp",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "verify:seeding": "tsx scripts/verify-seeding.ts",
-    "previews": "tsx scripts/render-previews.tsx",
     "postinstall": "node scripts/ensure-webrtc.cjs",
-    "prepublishOnly": "npm run build"
+    "dev": "tsx src/index.ts mcp"
   },
   "keywords": [
+    "mcp",
+    "mcp-server",
     "torrent",
-    "torrent-client",
     "torrent-search",
     "downloader",
     "magnet",
     "magnet-links",
     "p2p",
     "webtorrent",
-    "seeding",
-    "tui",
-    "terminal",
-    "cli",
-    "ink",
-    "zero-configuration",
-    "zero-setup",
-    "fitgirl"
+    "claude",
+    "llm",
+    "agent"
   ],
   "author": "bairon",
   "license": "MIT",
@@ -54,16 +46,9 @@
   "bugs": {
     "url": "https://github.com/baairon/torlink/issues"
   },
-  "publishConfig": {
-    "access": "public"
-  },
   "dependencies": {
     "@modelcontextprotocol/server": "2.6.0",
-    "create-torrent": "^6.1.2",
     "env-paths": "^4.0.0",
-    "ink": "^7.0.5",
-    "parse-torrent": "^11.0.21",
-    "react": "^19.2.7",
     "webtorrent": "^3.0.21",
     "zod": "^4.2.0"
   },
@@ -74,11 +59,10 @@
   "devDependencies": {
     "@modelcontextprotocol/client": "2.6.0",
     "@types/node": "^25.9.2",
-    "@types/react": "^19.2.17",
-    "ink-testing-library": "^4.0.0",
     "tsup": "^8.5.1",
     "tsx": "^4.22.4",
     "typescript": "^6.0.3",
     "vitest": "^4.1.8"
-  }
+  },
+  "private": true
 }

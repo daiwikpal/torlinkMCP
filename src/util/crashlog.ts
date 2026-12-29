@@ -24,8 +24,8 @@ export function logCrash(kind: string, err: unknown): boolean {
 // listener flips that default from process death to a contained event: the
 // torrent whose startup blew up stays visibly stalled, everything else lives.
 // Every occurrence lands in crash.log; `echo` additionally mirrors one line
-// to stderr for headless runs (the TUI never echoes, a stray write would tear
-// the alt screen).
+// to stderr, which is safe for headless entry points whose stdout is spoken
+// for (the MCP server's is the protocol channel).
 export function containUnhandledRejections(opts: { echo?: boolean } = {}): void {
   process.on("unhandledRejection", (reason) => {
     logCrash("unhandledRejection", reason);

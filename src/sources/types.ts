@@ -38,7 +38,7 @@ export interface TorrentResult {
   // one and gives no magnet link. The row is added through it, and it is read
   // only then (readTorrentLink in torrentFile.ts): at the site, fetching it can
   // count as a download. Such a row has an empty magnet (until another source's
-  // row for the same torrent lends it one, see ui/dedupe.ts), and where the
+  // row for the same torrent lends it one, see dedupe.ts), and where the
   // source gave no info hash either, infoHash is LINK_KEY and a digest of this
   // address. It can hold the user's key, so it is never shown.
   link?: string;

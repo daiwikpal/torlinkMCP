@@ -38,7 +38,7 @@ export const QUERY_SLOT = "{query}";
 
 // What the headless search gives every source by default. A built-in host has
 // known manners; a URL from a config file does not, so the request carries the
-// limit itself and the TUI is never left waiting on it.
+// limit itself and the caller is never left waiting on it.
 export const FEED_TIMEOUT_MS = 45_000;
 
 // One page's worth, the same ceiling the built-in sources keep.

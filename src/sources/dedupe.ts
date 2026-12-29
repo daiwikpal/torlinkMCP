@@ -1,5 +1,5 @@
-import { mergeMagnetTrackers } from "../sources/magnet";
-import type { TorrentResult } from "../sources/types";
+import { mergeMagnetTrackers } from "./magnet";
+import type { TorrentResult } from "./types";
 
 // The same torrent reaches the list from several sources at once, and only one
 // row should survive. The healthiest row still wins — its seeder count is the

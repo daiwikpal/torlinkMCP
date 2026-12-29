@@ -27,13 +27,8 @@ function pickBest(downloads: SpDownload[]): SpDownload | undefined {
 
 async function search(query: string, opts: SearchOptions = {}): Promise<TorrentResult[]> {
   const q = query.trim();
-  const params = new URLSearchParams({ tz: "UTC" });
-  if (q) {
-    params.set("f", "search");
-    params.set("s", q);
-  } else {
-    params.set("f", "latest");
-  }
+  if (!q) return [];
+  const params = new URLSearchParams({ tz: "UTC", f: "search", s: q });
 
   const res = await fetchResilient(`${API}?${params.toString()}`, {
     headers: { "User-Agent": USER_AGENT },

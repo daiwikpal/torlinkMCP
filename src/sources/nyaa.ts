@@ -45,20 +45,9 @@ async function searchIn(
   return out;
 }
 
+// Anime Nyaa (c=1_0): the general search would bury episodes under live-action
+// and audio rows.
 export const nyaa: Source = {
-  id: "nyaa",
-  label: "Nyaa",
-  groups: ["Anime"],
-  homepage: "https://nyaa.si",
-  reportsHealth: true,
-  search: (query, opts) => searchIn("0_0", query, opts ?? {}),
-};
-
-// Anime-only Nyaa for the MCP server: the general search walks every category
-// (c=0_0), which buries episodes under live-action and audio rows. Kept out of
-// SOURCES so the TUI's list stays as it is; the shared id cannot clash on cache
-// keys because nothing runs both in one process.
-export const nyaaAnime: Source = {
   id: "nyaa",
   label: "Nyaa",
   groups: ["Anime"],

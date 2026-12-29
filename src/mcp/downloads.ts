@@ -50,7 +50,7 @@ const workerEnv = (): NodeJS.ProcessEnv => {
 };
 
 const realSpawn: Spawn = (args, env) =>
-  // argv[1], not a path we compute: under tsx it is src/index.tsx run through
+  // argv[1], not a path we compute: under tsx it is src/index.ts run through
   // the inherited execArgv hooks, under dist it is cli.cjs, whose WebRTC
   // fallback the worker needs as much as the server did.
   fork(process.argv[1]!, args, {

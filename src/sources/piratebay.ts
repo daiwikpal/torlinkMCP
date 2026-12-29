@@ -7,9 +7,6 @@ const API = "https://apibay.org";
 const MOVIE_CATS = new Set([201, 202, 207, 209]);
 const TV_CATS = new Set([205, 208]);
 
-const TOP_MOVIES = `${API}/precompiled/data_top100_207.json`;
-const TOP_TV = `${API}/precompiled/data_top100_208.json`;
-
 interface ApibayItem {
   id?: string;
   name?: string;
@@ -71,15 +68,14 @@ async function searchItems(q: string, opts: SearchOptions): Promise<ApibayItem[]
 async function search(
   query: string,
   cats: Set<number>,
-  browseUrl: string,
   source: SourceId,
   opts: SearchOptions,
 ): Promise<TorrentResult[]> {
   const q = query.trim();
-  const items = q ? await searchItems(q, opts) : await fetchItems(browseUrl, opts);
+  const items = q ? await searchItems(q, opts) : [];
   const out: TorrentResult[] = [];
   for (const it of items) {
-    if (q && !cats.has(Number(it.category))) continue;
+    if (!cats.has(Number(it.category))) continue;
     const r = toResult(it, source);
     if (r) out.push(r);
   }
@@ -92,7 +88,7 @@ export const tpbMovies: Source = {
   groups: ["Movies"],
   homepage: "https://thepiratebay.org",
   reportsHealth: true,
-  search: (query, opts = {}) => search(query, MOVIE_CATS, TOP_MOVIES, "tpb-movies", opts),
+  search: (query, opts = {}) => search(query, MOVIE_CATS, "tpb-movies", opts),
 };
 
 export const tpbTv: Source = {
@@ -101,5 +97,5 @@ export const tpbTv: Source = {
   groups: ["TV"],
   homepage: "https://thepiratebay.org",
   reportsHealth: true,
-  search: (query, opts = {}) => search(query, TV_CATS, TOP_TV, "tpb-tv", opts),
+  search: (query, opts = {}) => search(query, TV_CATS, "tpb-tv", opts),
 };

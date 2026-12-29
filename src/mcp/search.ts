@@ -1,13 +1,12 @@
 import { cachedSearch } from "../sources/cache";
 import { bittorrented } from "../sources/bittorrented";
 import { eztv } from "../sources/eztv";
-import { nyaaAnime } from "../sources/nyaa";
-import { SOURCES } from "../sources/registry";
+import { nyaa } from "../sources/nyaa";
+import { CUSTOM_SOURCES } from "../sources/registry";
 import { subsplease } from "../sources/subsplease";
 import { tpbMovies, tpbTv } from "../sources/piratebay";
 import { yts } from "../sources/yts";
 import {
-  CUSTOM_SOURCE_PREFIX,
   LINK_KEY,
   type Source,
   type SourceGroup,
@@ -15,8 +14,8 @@ import {
   type TorrentResult,
 } from "../sources/types";
 import { HttpError } from "../util/net";
-import { dedupeResults } from "../ui/dedupe";
-import { defaultOrder } from "../ui/sort";
+import { dedupeResults } from "../sources/dedupe";
+import { defaultOrder } from "../sources/order";
 import type { MediaRequest } from "./rank";
 
 export interface SearchJob {
@@ -56,13 +55,13 @@ const GROUP_FOR: Record<MediaRequest["type"], SourceGroup> = {
   anime: "Anime",
 };
 
-// The indexers the user added in config.json, already applied to SOURCES by
+// The indexers the user added in config.json, already applied to CUSTOM_SOURCES by
 // the caller (applyIndexers). A text source goes down or walls itself off from
 // time to time — these are the way back in.
 function customSources(type: MediaRequest["type"]): Source[] {
   const group = GROUP_FOR[type];
-  return SOURCES.filter(
-    (s) => s.id.startsWith(CUSTOM_SOURCE_PREFIX) && s.groups?.includes(group),
+  return CUSTOM_SOURCES.filter(
+    (s) => s.groups?.includes(group),
   );
 }
 
@@ -103,9 +102,9 @@ export function searchJobs(request: MediaRequest): SearchJob[] {
       // absolute-numbering query, SubsPlease the plain title.
       const nyaaQuery = episode !== undefined ? `${title} ${pad(episode)}` : title;
       const jobs: SearchJob[] = [
-        { source: nyaaAnime, query: nyaaQuery },
+        { source: nyaa, query: nyaaQuery },
         ...(season !== undefined && episode !== undefined
-          ? [{ source: nyaaAnime, query: `${title} S${pad(season)}E${pad(episode)}` }]
+          ? [{ source: nyaa, query: `${title} S${pad(season)}E${pad(episode)}` }]
           : []),
         { source: subsplease, query: title },
         ...customSources("anime").map((source) => ({ source, query: nyaaQuery })),
@@ -185,7 +184,7 @@ export async function searchSources(
       // .torrent link) gives the agent a dead end, so it is dropped here
       // rather than handed out.
       if (!row.magnet || row.infoHash.startsWith(LINK_KEY)) continue;
-      // Copy, never mutate: cachedSearch hands out the same rows the TUI's
+      // Copy, never mutate: cachedSearch hands out the same rows every
       // cache holds, and seeders: 0 reads differently once reportsHealth is
       // folded in.
       collected.push({ ...row, healthKnown: row.healthKnown ?? source.reportsHealth });

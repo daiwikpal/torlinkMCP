@@ -1,10 +1,8 @@
-// Network options shared by the CLI, the engine and the daemons: which
-// interface peer traffic is bound to, which ports the client listens on, and
-// what the engine reports about them.
+// Network options the engine reads: which interface peer traffic is bound to,
+// and which ports the client listens on.
 
 import os from "node:os";
 import {
-  interfaceNames,
   resolveInterface,
   setBindAddress,
   type InterfaceTable,
@@ -20,7 +18,7 @@ export interface NetworkOptions {
   dhtPort?: number;
 }
 
-export function validPort(n: unknown): n is number {
+function validPort(n: unknown): n is number {
   return typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= 65535;
 }
 
@@ -30,7 +28,7 @@ function portFromEnv(raw: string | undefined): number | undefined {
   return validPort(n) ? n : undefined;
 }
 
-// Bad values are ignored, the way TORLINK_MAX_DOWNLOADS ignores them.
+// Bad values are ignored.
 export function networkFromEnv(env: NodeJS.ProcessEnv = process.env): NetworkOptions {
   const iface = env.TORLINK_INTERFACE?.trim();
   const peerPort = portFromEnv(env.TORLINK_PEER_PORT);
@@ -42,64 +40,10 @@ export function networkFromEnv(env: NodeJS.ProcessEnv = process.env): NetworkOpt
   };
 }
 
-// Flags travel to the engine the way TORLINK_NO_UTP does: through the
-// environment, which the TUI's own boot, a --daemon child and the search
-// command all read, with no plumbing through any of them.
-export function exportNetworkEnv(net: NetworkOptions, env: NodeJS.ProcessEnv = process.env): void {
-  if (net.interface) env.TORLINK_INTERFACE = net.interface;
-  if (net.peerPort) env.TORLINK_PEER_PORT = String(net.peerPort);
-  if (net.dhtPort) env.TORLINK_DHT_PORT = String(net.dhtPort);
-}
-
 // Bind (or fail closed) from the first moment, before anything can open a
 // socket; the engine's guard takes over from here.
 export function armInterface(spec: string): void {
   setBindAddress(resolveInterface(spec)?.address ?? null);
-}
-
-export interface NetworkStatus {
-  interface: string | null;
-  // The bound address; null while down, or when nothing is bound.
-  address: string | null;
-  // False only while a configured interface is down.
-  online: boolean;
-  // The TCP/uTP port the client accepts peers on, once it listens.
-  peerPort: number | null;
-  // Live peer connections that dialed in: a forwarded port that works.
-  incoming: number;
-  // While down: the interfaces that do exist, so a typo shows.
-  known?: string[];
-  // The client's own last error (a fixed port already taken, uTP that would
-  // not start), until the next rebuild.
-  error?: string;
-}
-
-export function describeNetwork(s: NetworkStatus): string {
-  if (s.error !== undefined) return `network: client error: ${s.error}`;
-  if (s.interface !== null && !s.online) {
-    const known = s.known ?? [];
-    const found = known.some((n) => n.toLowerCase() === s.interface!.toLowerCase());
-    const why = found ? "no IPv4 address" : `not found; interfaces: ${known.join(", ") || "none"}`;
-    return `network: ${s.interface} down (${why}); peers paused`;
-  }
-  if (s.peerPort !== null) return `network: listening on ${s.address ?? "*"}:${s.peerPort}`;
-  if (s.interface !== null) return `network: ${s.interface} up on ${s.address}`;
-  return "network: unbound";
-}
-
-// Subscribe a daemon's log to the engine's transitions. The first one fires
-// inside the queue's constructor, before anyone can listen, so the current
-// state is logged once up front when an interface is configured.
-export function logNetwork(
-  queue: {
-    on(event: "network", listener: (status: NetworkStatus) => void): unknown;
-    networkStatus(): NetworkStatus;
-  },
-  log: (line: string) => void,
-): void {
-  queue.on("network", (s) => log(describeNetwork(s)));
-  const now = queue.networkStatus();
-  if (now.interface !== null) log(describeNetwork(now));
 }
 
 export const GUARD_POLL_MS = 2000;
@@ -133,5 +77,3 @@ export function startInterfaceGuard(
   timer.unref();
   return () => clearInterval(timer);
 }
-
-export { interfaceNames };

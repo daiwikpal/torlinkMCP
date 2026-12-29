@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { dedupeResults } from "./dedupe";
-import { buildMagnet } from "../sources/magnet";
-import type { SourceId, TorrentResult } from "../sources/types";
+import { buildMagnet } from "./magnet";
+import type { SourceId, TorrentResult } from "./types";
 
 const HASH = "abcdef0123456789abcdef0123456789abcdef01";
 

@@ -1,12 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { InterfaceTable } from "../util/bind";
 import {
-  describeNetwork,
-  exportNetworkEnv,
-  logNetwork,
   networkFromEnv,
   startInterfaceGuard,
-  type NetworkStatus,
 } from "./network";
 
 function table(entries: Record<string, string | null>): InterfaceTable {
@@ -31,35 +27,6 @@ describe("networkFromEnv", () => {
   });
   it("drops a DHT port equal to the peer port: uTP already holds that UDP port", () => {
     expect(networkFromEnv({ TORLINK_PEER_PORT: "51413", TORLINK_DHT_PORT: "51413" })).toEqual({ peerPort: 51413 });
-  });
-  it("exports flags back into an environment", () => {
-    const env: NodeJS.ProcessEnv = {};
-    exportNetworkEnv({ interface: "wg0", peerPort: 51413 }, env);
-    expect(env).toEqual({ TORLINK_INTERFACE: "wg0", TORLINK_PEER_PORT: "51413" });
-  });
-});
-
-describe("describeNetwork", () => {
-  const base: NetworkStatus = { interface: "wg0", address: null, online: false, peerPort: null, incoming: 0 };
-  it("says why an interface is down", () => {
-    expect(describeNetwork({ ...base, known: ["eth0", "lo"] })).toBe(
-      "network: wg0 down (not found; interfaces: eth0, lo); peers paused",
-    );
-    expect(describeNetwork({ ...base, known: ["WG0", "lo"] })).toBe("network: wg0 down (no IPv4 address); peers paused");
-  });
-  it("puts the client's own error first", () => {
-    expect(describeNetwork({ ...base, online: true, address: "10.2.0.2", error: "listen EADDRINUSE 10.2.0.2:51413" })).toBe(
-      "network: client error: listen EADDRINUSE 10.2.0.2:51413",
-    );
-  });
-  it("reports up, then the listen port, and a plain listen port when unbound", () => {
-    expect(describeNetwork({ ...base, address: "10.2.0.2", online: true })).toBe("network: wg0 up on 10.2.0.2");
-    expect(describeNetwork({ ...base, address: "10.2.0.2", online: true, peerPort: 51413 })).toBe(
-      "network: listening on 10.2.0.2:51413",
-    );
-    expect(describeNetwork({ interface: null, address: null, online: true, peerPort: 51413, incoming: 0 })).toBe(
-      "network: listening on *:51413",
-    );
   });
 });
 
@@ -104,28 +71,5 @@ describe("startInterfaceGuard", () => {
     const stop = startInterfaceGuard("wg0", (address) => seen.push(address), { intervalMs: 100, table: () => table({}) });
     expect(seen).toEqual([null]);
     stop();
-  });
-});
-
-describe("logNetwork", () => {
-  it("logs the current state once when an interface is configured, then every transition", () => {
-    const lines: string[] = [];
-    let listener: ((s: NetworkStatus) => void) | undefined;
-    const status: NetworkStatus = { interface: "wg0", address: "10.2.0.2", online: true, peerPort: null, incoming: 0 };
-    logNetwork(
-      { on: (_e, fn) => (listener = fn), networkStatus: () => status },
-      (line) => lines.push(line),
-    );
-    expect(lines).toEqual(["network: wg0 up on 10.2.0.2"]);
-    listener?.({ ...status, peerPort: 51413 });
-    expect(lines).toEqual(["network: wg0 up on 10.2.0.2", "network: listening on 10.2.0.2:51413"]);
-  });
-  it("stays quiet at start when nothing is bound", () => {
-    const lines: string[] = [];
-    logNetwork(
-      { on: () => {}, networkStatus: () => ({ interface: null, address: null, online: true, peerPort: null, incoming: 0 }) },
-      (line) => lines.push(line),
-    );
-    expect(lines).toEqual([]);
   });
 });

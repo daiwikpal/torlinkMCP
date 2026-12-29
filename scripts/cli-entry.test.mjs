@@ -7,11 +7,10 @@ import { afterAll, beforeAll, describe, it, expect } from "vitest";
 
 const entry = fileURLToPath(new URL("./cli-entry.cjs", import.meta.url));
 
-// cli-entry settles the WebRTC question, loads React and Ink, and only then
-// imports ./index.js. The tests run a copy of it in a folder of stand-ins, so
-// none of them waits on the real packages: a react, ink and node-datachannel
-// that do nothing but note the NODE_ENV they loaded under, and an index.js
-// that prints those notes and the NODE_ENV it sees itself.
+// cli-entry settles the WebRTC question, then imports ./index.js. The tests
+// run a copy of it in a folder of stand-ins, so none of them waits on the real
+// packages: a node-datachannel that loads inert, and an index.js that prints
+// the NODE_ENV it sees.
 let dir;
 
 beforeAll(() => {
@@ -60,10 +59,12 @@ describe("TORLINK_NO_WEBRTC", () => {
 });
 
 describe("NODE_ENV", () => {
-  it("is production while React and Ink load, then what the shell had", () => {
+  it("is untouched: no React/Ink preload means nothing to juggle", () => {
+    // The MCP server has no UI stack; the shell's NODE_ENV reaches the app
+    // as-is and nothing loads under it first (seen stays null).
     for (const shell of ["development", "test", undefined]) {
       const res = runEntry(shell === undefined ? {} : { NODE_ENV: shell });
-      expect(JSON.parse(res.stdout)).toEqual([["production", "production", "production"], shell ?? null]);
+      expect(JSON.parse(res.stdout)).toEqual([null, shell ?? null]);
     }
   });
 });

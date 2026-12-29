@@ -3,11 +3,10 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { loadConfig, saveConfig } from "./config";
+import { loadConfig } from "./config";
 import { configFile } from "./paths";
 import { applyIndexers, parseIndexers } from "./indexers";
-import { getSource, setCustomSources, SOURCES, sourcesByGroup } from "../sources/registry";
-import { sourceStyle } from "../ui/theme";
+import { CUSTOM_SOURCES, setCustomSources } from "../sources/registry";
 import { setBindAddress, uninstallBindShim, unroutableAddress } from "../util/bind";
 
 const URL_OK = "https://feeds.example/search?q={query}&key=s3cret";
@@ -20,7 +19,6 @@ async function writeConfig(value: unknown): Promise<void> {
 afterEach(async () => {
   setCustomSources([]);
   await fs.rm(configFile, { force: true });
-  await fs.rm(`${configFile}.invalid`, { force: true });
 });
 
 describe("parseIndexers", () => {
@@ -100,21 +98,18 @@ describe("parseIndexers", () => {
 });
 
 describe("applyIndexers", () => {
-  it("adds config.json's indexers after the built-in sources", async () => {
-    const builtIn = SOURCES.length;
-    await writeConfig({ indexers: [{ name: "mine", url: URL_OK, categories: ["games"] }] });
+  it("adds config.json's indexers as custom sources", async () => {
+    await writeConfig({ indexers: [{ name: "mine", url: URL_OK, categories: ["movies"] }] });
 
     expect(await applyIndexers()).toEqual([]);
-    expect(SOURCES).toHaveLength(builtIn + 1);
-    expect(getSource("custom:mine").label).toBe("mine");
-    const games = sourcesByGroup().find((g) => g.group === "Games")!.sources;
-    expect(games.map((s) => s.id)).toEqual(["fitgirl", "custom:mine"]);
+    expect(CUSTOM_SOURCES.map((s) => s.id)).toEqual(["custom:mine"]);
+    expect(CUSTOM_SOURCES[0]!.label).toBe("mine");
+    expect(CUSTOM_SOURCES[0]!.groups).toEqual(["Movies"]);
   });
 
   it("changes nothing when there is no config file", async () => {
-    const builtIn = SOURCES.length;
     expect(await applyIndexers()).toEqual([]);
-    expect(SOURCES).toHaveLength(builtIn);
+    expect(CUSTOM_SOURCES).toHaveLength(0);
   });
 
   it("reports a config file that is not JSON", async () => {
@@ -126,83 +121,19 @@ describe("applyIndexers", () => {
 });
 
 describe("loadConfig", () => {
-  it("reads square corners, however the word is cased or spaced", async () => {
-    for (const written of ["square", "Square", " SQUARE "]) {
-      await writeConfig({ corners: written });
-      expect((await loadConfig()).corners).toBe("square");
-    }
-  });
-
-  it("keeps the round corners for anything else", async () => {
-    expect((await loadConfig()).corners).toBeUndefined();
-    for (const written of ["round", "squared", "", 1, true, null, ["square"]]) {
-      await writeConfig({ corners: written });
-      expect((await loadConfig()).corners).toBeUndefined();
-    }
-  });
-
-  it("turns the seasonal splash off only for a plain false", async () => {
-    await writeConfig({ seasonal: false });
-    expect((await loadConfig()).seasonal).toBe(false);
-    for (const written of [true, "false", 0, null]) {
-      await writeConfig({ seasonal: written });
-      expect((await loadConfig()).seasonal).toBeUndefined();
-    }
-  });
-});
-
-describe("saveConfig", () => {
-  it("keeps the hand-written corners when the app saves its own settings", async () => {
-    await writeConfig({ downloadDir: "/old", trackers: [], corners: "square" });
-
-    const config = await loadConfig();
-    await saveConfig({ ...config, downloadDir: "/new" });
-
-    expect(JSON.parse(await fs.readFile(configFile, "utf8"))).toEqual({
-      downloadDir: "/new",
-      trackers: [],
-      corners: "square",
-    });
-  });
-
-  it("keeps the hand-written indexers when the app saves its own settings", async () => {
-    const indexers = [{ name: "mine", url: URL_OK, categories: ["anime"] }];
-    await writeConfig({ downloadDir: "/old", trackers: [], indexers });
-
-    const config = await loadConfig();
-    await saveConfig({ ...config, downloadDir: "/new", trackers: ["udp://t.example:1/announce"] });
-
-    expect(JSON.parse(await fs.readFile(configFile, "utf8"))).toEqual({
-      downloadDir: "/new",
+  it("reads the download dir and trackers, defaulting both", async () => {
+    await writeConfig({ downloadDir: "/mine", trackers: ["udp://t.example:1/announce"] });
+    expect(await loadConfig()).toEqual({
+      downloadDir: "/mine",
       trackers: ["udp://t.example:1/announce"],
-      indexers,
-    });
-    await expect(fs.access(`${configFile}.invalid`)).rejects.toThrow();
-  });
-
-  it("sets aside a config file that does not parse before replacing it", async () => {
-    const typed = `{ "indexers": [ { "name": "mine", "url": "${URL_OK}" }, ] }`;
-    await writeConfig(typed);
-
-    await saveConfig({ downloadDir: "/new", trackers: [] });
-
-    expect(await fs.readFile(`${configFile}.invalid`, "utf8")).toBe(typed);
-    expect(JSON.parse(await fs.readFile(configFile, "utf8"))).toEqual({
-      downloadDir: "/new",
-      trackers: [],
     });
   });
-});
 
-describe("sourceStyle", () => {
-  it("tags an indexer the user added with its own name, cut to the column", () => {
-    expect(sourceStyle("custom:my-index").tag).toBe("MYIN");
-    expect(sourceStyle("custom:x").tag).toBe("X");
-  });
-
-  it("keeps the neutral tag for an id it has never heard of", () => {
-    expect(sourceStyle("gone").tag).toBe("•");
-    expect(sourceStyle(undefined).tag).toBe("•");
+  it("falls back to the default dir and no trackers", async () => {
+    await writeConfig({ downloadDir: 4, trackers: "udp://x" });
+    const cfg = await loadConfig();
+    expect(cfg.downloadDir).toContain("torlink");
+    expect(cfg.trackers).toEqual([]);
   });
 });
 
@@ -221,26 +152,19 @@ describe("parseIndexers and a login in the url", () => {
 describe("a config file saved with a byte order mark", () => {
   // What an editor or a Windows shell puts in front of the file: nothing an
   // editor shows, and JSON.parse refuses it.
-  const written = { downloadDir: "/mine", corners: "square", indexers: [{ name: "mine", url: URL_OK }] };
+  const written = { downloadDir: "/mine", indexers: [{ name: "mine", url: URL_OK }] };
   const saves: [string, Buffer][] = [
     ["UTF-8", Buffer.from(`\uFEFF${JSON.stringify(written)}`, "utf8")],
     ["UTF-16", Buffer.from(`\uFEFF${JSON.stringify(written)}`, "utf16le")],
   ];
 
-  it.each(saves)("is read as the %s it is, and kept when settings are saved", async (_name, bytes) => {
+  it.each(saves)("is read as the %s it is", async (_name, bytes) => {
     await fs.mkdir(path.dirname(configFile), { recursive: true });
     await fs.writeFile(configFile, bytes);
 
     expect(await applyIndexers()).toEqual([]);
-    expect(getSource("custom:mine").label).toBe("mine");
+    expect(CUSTOM_SOURCES[0]!.id).toBe("custom:mine");
     const config = await loadConfig();
-    expect(config).toMatchObject({ downloadDir: "/mine", corners: "square" });
-
-    await saveConfig({ ...config, downloadDir: "/new" });
-    expect(JSON.parse(await fs.readFile(configFile, "utf8"))).toMatchObject({
-      downloadDir: "/new",
-      indexers: written.indexers,
-    });
-    await expect(fs.stat(`${configFile}.invalid`)).rejects.toThrow();
+    expect(config).toMatchObject({ downloadDir: "/mine" });
   });
 });

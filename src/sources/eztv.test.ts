@@ -53,17 +53,12 @@ beforeEach(() => {
 });
 
 describe("eztv search", () => {
-  it("asks for one page and nothing else when the query is empty", async () => {
+  it("answers an empty query without asking for anything (no browse path)", async () => {
     respond(() => [JUDY]);
     const eztv = await freshEztv();
 
-    const res = await eztv.search("");
-
-    expect(mockFetch).toHaveBeenCalledTimes(1);
-    expect(urls()[0]).toContain("page=1");
-    expect(urls()[0]).not.toContain("imdb_id");
-    expect(res).toHaveLength(1);
-    expect(res[0]!.source).toBe("eztv");
+    expect(await eztv.search("")).toEqual([]);
+    expect(mockFetch).not.toHaveBeenCalled();
   });
 
   it("finds the show in the recent feed, then asks for its whole catalogue", async () => {

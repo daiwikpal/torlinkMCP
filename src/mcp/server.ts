@@ -113,7 +113,7 @@ export interface TaskFacade {
 export interface DownloadDeps {
   manager: DownloadManager;
   // Read per call, not once at boot: a download dir or tracker list changed in
-  // the TUI applies to the next start_download without a restart.
+  // applies to the next start_download without a restart.
   config: () => Promise<{ downloadDir: string; trackers: string[] }>;
   tasks?: TaskFacade;
 }
@@ -276,7 +276,7 @@ export async function runMcp(): Promise<void> {
   const tasksExt = new tasksMod.TasksExtension(store);
   const manager = new DownloadManager();
   // The user's own indexers join the built-in sources (they matter here even
-  // more than in the TUI: a walled-off built-in leaves whole types with no
+  // a walled-off built-in leaves whole types with no
   // source at all). Problems go to stderr, never the protocol channel.
   for (const problem of await applyIndexers()) console.error(`torlnk: config.json: ${problem}`);
   const tasks: TaskFacade = {

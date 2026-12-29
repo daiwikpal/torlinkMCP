@@ -66,10 +66,8 @@ describe("apibay sentinel retry", () => {
     expect(mockFetch).toHaveBeenCalledTimes(2);
   });
 
-  it("never retries a browse, which hits the precompiled feed", async () => {
-    mockFetch.mockResolvedValueOnce(page([movieRow]));
-    await tpbMovies.search("");
-    expect(mockFetch).toHaveBeenCalledTimes(1);
-    expect(askedUrl(0)).toContain("/precompiled/");
+  it("answers an empty query without asking for anything (no browse path)", async () => {
+    expect(await tpbMovies.search("")).toEqual([]);
+    expect(mockFetch).not.toHaveBeenCalled();
   });
 });

@@ -73,7 +73,7 @@ async function startServer(
   const stderr: string[] = [];
   const transport = new StdioClientTransport({
     command: process.execPath,
-    args: ["--import", "tsx", "src/index.tsx", "mcp"],
+    args: ["--import", "tsx", "src/index.ts", "mcp"],
     cwd: REPO,
     env: { ...process.env, TORLINK_STATE_DIR: stateDir },
     stderr: "pipe",
@@ -125,13 +125,14 @@ async function waitMidTransfer(client: Client, id: string): Promise<Record<strin
   return last;
 }
 
-// Any process still alive whose argv says mcp-worker (non-Windows).
+// Workers these tests forked (non-Windows). Anchored to the source entry: a real
+// download runs from dist, and a shell can name mcp-worker in its own arguments.
 function strayWorkers(): string[] {
   if (process.platform === "win32") return [];
   try {
     return execSync("ps -eo pid=,args=", { encoding: "utf8" })
       .split("\n")
-      .filter((l) => l.includes("mcp-worker"));
+      .filter((l) => /src\/index\.ts mcp-worker\s*$/.test(l));
   } catch {
     return [];
   }
@@ -314,7 +315,7 @@ describe("torlnk mcp (real processes)", () => {
     const { stateDir } = await makeState();
     const child = spawn(
       process.execPath,
-      ["--import", "tsx", "src/index.tsx", "mcp"],
+      ["--import", "tsx", "src/index.ts", "mcp"],
       { cwd: REPO, env: { ...process.env, TORLINK_STATE_DIR: stateDir }, stdio: ["pipe", "pipe", "pipe"] },
     );
     const lines: string[] = [];
@@ -355,6 +356,8 @@ describe("torlnk mcp (real processes)", () => {
       // In flight, then the rug goes out.
       await waitMidTransfer(s.client, id);
       await waitFor(() => workerPids(s.stderr).length > 0, 15_000, "worker pid on stderr");
+      // Proves the scan below can see a worker when there is one.
+      expect(strayWorkers().length).toBeGreaterThan(0);
       const pids = workerPids(s.stderr);
       if (s.transport.pid) process.kill(s.transport.pid, "SIGKILL");
       await waitFor(() => pids.every((p) => !pidAlive(p)), 20_000, `worker ${id} to die`);

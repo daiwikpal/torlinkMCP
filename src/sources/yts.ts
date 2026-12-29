@@ -43,9 +43,7 @@ async function fetchMovies(params: URLSearchParams, opts: SearchOptions): Promis
 
 async function search(query: string, opts: SearchOptions = {}): Promise<TorrentResult[]> {
   const q = query.trim();
-  const params = new URLSearchParams({ limit: "50" });
-  if (q) params.set("query_term", q);
-  else params.set("sort_by", "date_added");
+  const params = new URLSearchParams({ limit: "50", query_term: q });
 
   const json = await fetchMovies(params, opts);
   const out: TorrentResult[] = [];

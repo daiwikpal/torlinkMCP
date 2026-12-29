@@ -37,7 +37,7 @@ function parseRssItems(xml: string, source: SourceId): TorrentResult[] {
     if (!magnetMatch) continue;
     const magnet = unescapeEntities(magnetMatch[1]!);
     // The same torrent reaches torlink from several sources, and the hash is
-    // what tells them apart (dedupe, queue ids): a base32 btih from a feed must
+    // what tells them apart (dedupe, download ids): a base32 btih from a feed must
     // become the 40-char hex every other source reports, or the same torrent
     // shows up twice and downloads twice.
     const rawHash = magnet.match(/urn:btih:([a-zA-Z0-9]+)/)?.[1];

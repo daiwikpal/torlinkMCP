@@ -122,10 +122,7 @@ function showIdsOf(hits: EztvTorrent[]): string[] {
 
 async function search(query: string, opts: SearchOptions = {}): Promise<TorrentResult[]> {
   const q = query.trim();
-  // The empty query is the popular list, and one page is what it has always
-  // been. Widening the index there would make every startup ten times heavier
-  // for a view that does not need it.
-  if (!q) return toResults(await fetchPage({ page: "1" }, opts, 1));
+  if (!q) return [];
 
   const tokens = q.toLowerCase().split(/\s+/).filter(Boolean);
   const recent = await recentIndex(opts);
