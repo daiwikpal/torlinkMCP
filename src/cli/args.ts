@@ -56,6 +56,10 @@ export type CliCommand =
       timeoutMs?: number;
       network?: NetworkOptions;
     }
+  | { kind: "mcp"; network?: NetworkOptions }
+  // Internal: a download process forked by `mcp` (see mcp/worker.ts). Not a
+  // help topic; nobody is meant to type it.
+  | { kind: "mcp-worker" }
   | { kind: "invalid"; arg: string };
 
 // Valueless boolean flags for the headless subcommands (everything else is a
@@ -171,6 +175,11 @@ function withNetwork(cmd: CliCommand, network?: NetworkOptions): CliCommand {
         return { kind: "invalid", arg: "--peer-port / --dht-port (use with the TUI, watch, serve, or seed)" };
       }
       return { ...cmd, network };
+    case "mcp":
+      if (network.peerPort !== undefined || network.dhtPort !== undefined) {
+        return { kind: "invalid", arg: "--peer-port / --dht-port (not with mcp)" };
+      }
+      return { ...cmd, network };
     case "invalid":
     case "help":
     case "version":
@@ -200,6 +209,12 @@ function parseCommand(argv: string[]): CliCommand {
   }
   if (a === "attach") return { kind: "attach" };
   if (a === "update") return { kind: "update", force: args.slice(1).includes("--force") };
+  if (a === "mcp") {
+    return args.length === 1 ? { kind: "mcp" } : { kind: "invalid", arg: `mcp (unknown ${args[1]})` };
+  }
+  if (a === "mcp-worker") {
+    return args.length === 1 ? { kind: "mcp-worker" } : { kind: "invalid", arg: `mcp-worker (unknown ${args[1]})` };
+  }
   if (a === "search") {
     const { flags, rest } = readFlags(args.slice(1));
     const unknownFlag = Object.keys(flags).find(

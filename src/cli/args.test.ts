@@ -335,3 +335,29 @@ describe("network flags (#164)", () => {
     expect(parseCliArgs(["search", "ubuntu"])).not.toHaveProperty("network");
   });
 });
+
+describe("mcp", () => {
+  it("parses mcp and the hidden mcp-worker, taking --interface only", () => {
+    expect(parseCliArgs(["mcp"])).toEqual({ kind: "mcp" });
+    expect(parseCliArgs(["mcp", "--interface", "tun0"])).toEqual({
+      kind: "mcp",
+      network: { interface: "tun0" },
+    });
+    expect(parseCliArgs(["--interface", "tun0", "mcp"])).toEqual({
+      kind: "mcp",
+      network: { interface: "tun0" },
+    });
+    expect(parseCliArgs(["mcp-worker"])).toEqual({ kind: "mcp-worker" });
+  });
+
+  it("rejects ports and extra arguments", () => {
+    expect(parseCliArgs(["mcp", "--peer-port", "6881"]).kind).toBe("invalid");
+    expect(parseCliArgs(["mcp", "extra"]).kind).toBe("invalid");
+    expect(parseCliArgs(["mcp-worker", "extra"]).kind).toBe("invalid");
+  });
+
+  it("keeps mcp-worker out of the help topics", () => {
+    expect(parseCliArgs(["mcp-worker", "--help"])).toEqual({ kind: "help" });
+    expect(parseCliArgs(["mcp", "--help"])).toEqual({ kind: "help", topic: "mcp" });
+  });
+});

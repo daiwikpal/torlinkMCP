@@ -58,18 +58,21 @@
     "access": "public"
   },
   "dependencies": {
+    "@modelcontextprotocol/server": "2.6.0",
     "create-torrent": "^6.1.2",
     "env-paths": "^4.0.0",
     "ink": "^7.0.5",
     "parse-torrent": "^11.0.21",
     "react": "^19.2.7",
-    "webtorrent": "^3.0.21"
+    "webtorrent": "^3.0.21",
+    "zod": "^4.2.0"
   },
   "overrides": {
     "@node-datachannel/android-arm64": "0.33.0",
     "node-datachannel": "^0.33.1"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "2.6.0",
     "@types/node": "^25.9.2",
     "@types/react": "^19.2.17",
     "ink-testing-library": "^4.0.0",

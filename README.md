@@ -96,6 +96,31 @@ If torrents should only ever leave through one interface, name it:
 
 Every peer, tracker, DHT and search socket is bound to that interface's IPv4 address, and the fixed peer port is the one to forward. If the interface drops, downloads and seeds pause instead of taking another route, and pick up on their own when it is back. The same flags work on `watch`, `seed` and the TUI, or as `TORLINK_INTERFACE`, `TORLINK_PEER_PORT` and `TORLINK_DHT_PORT`, with nothing new on screen. `serve` reports the state on `GET /network` and takes changes on `POST /network` without a restart. torlink knows nothing about any particular VPN, only the interface; `torlnk help network` has the details and limits.
 
+## MCP server (for Claude and other agents)
+
+`torlnk mcp` speaks MCP over stdio, so an agent client can ask for a movie, show or anime and get a file back. Build first (`npm install && npm run build`), then point the client at it — desktop apps often lack your shell's `PATH`, so use absolute paths (`which node`):
+
+```json
+{
+  "mcpServers": {
+    "torlink": {
+      "command": "/absolute/path/to/node",
+      "args": ["/absolute/path/to/torlink/dist/cli.cjs", "mcp"]
+    }
+  }
+}
+```
+
+That goes in `claude_desktop_config.json` for Claude Desktop chat. For Claude Code (terminal or the Desktop Code tab, which can use MCP tasks):
+
+```sh
+claude mcp add --transport stdio torlink -- /absolute/path/to/node /absolute/path/to/torlink/dist/cli.cjs mcp
+```
+
+The agent gets four tools: `search_media` finds releases and says whether the pick is clear enough to download or the user should be asked; `start_download` begins a download (as an MCP task where the client supports them); `get_download` reports progress and the file paths once finished; `cancel_download` stops it, keeping partial files. Your own indexers from `config.json` (`torlnk help config`) are searched alongside the built-in ones — worth having, since a built-in index can go down or wall itself off.
+
+Each download runs in a child process that exits the moment it finishes: nothing seeds, and torlink uses no network while idle. Closing the client session stops the downloads and forgets their ids — that is deliberate; the files on disk are yours to keep or delete. To bind searches and downloads to a VPN interface, add `"--interface", "tun0"` (or your interface's name) to the args list; `torlnk help network` covers what that means.
+
 ## Contributing
 
 To run or work on torlink locally:

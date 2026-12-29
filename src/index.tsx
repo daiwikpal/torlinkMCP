@@ -48,6 +48,8 @@ containUnhandledRejections({
   echo:
     cmd.kind === "update" ||
     cmd.kind === "search" ||
+    cmd.kind === "mcp" ||
+    cmd.kind === "mcp-worker" ||
     cmd.kind === "watch" ||
     cmd.kind === "seed" ||
     cmd.kind === "serve" ||
@@ -115,6 +117,17 @@ if (cmd.kind === "update") {
   void import("./daemon/serve")
     .then(({ runServe }) => runServe(options))
     .then(leave)
+    .catch(failHeadless);
+} else if (cmd.kind === "mcp") {
+  void import("./mcp/server")
+    .then(({ runMcp }) => runMcp())
+    .catch(failHeadless);
+} else if (cmd.kind === "mcp-worker") {
+  // Forked by the mcp server, one per download. stdout is unused (stderr is
+  // inherited), so nothing here has to guard the protocol channel.
+  void import("./mcp/worker")
+    .then(({ runMcpWorker }) => runMcpWorker())
+    .then((code) => process.exit(code))
     .catch(failHeadless);
 } else if (cmd.kind === "files") {
   if (cmd.daemon) daemonize("files");

@@ -17,6 +17,7 @@ usage
   torlnk serve             HTTP add API on :9161
   torlnk files             serve downloads over HTTP on :9160
   torlnk attach            TUI in a persistent tmux session (ctrl-b d detaches)
+  torlnk mcp               MCP server on stdio, for agent clients
   torlnk update            update to the latest release, restart any daemon
   torlnk --version         print the version
 
@@ -46,7 +47,7 @@ flags
   --force                  update: even when already current
 
 more
-  torlnk help <command>    search, seed, watch, serve or files in detail
+  torlnk help <command>    search, seed, watch, serve, files or mcp in detail
   torlnk help network      binding to a VPN or interface
   torlnk help config       your own indexers, square corners, seasonal splash
 `;
@@ -159,6 +160,29 @@ flags
   --token <secret>         needed for a public --host (or TORLINK_FILES_TOKEN)
   --dir <dir>              folder to serve (default: your downloads folder)
 ${DAEMON}
+`,
+  mcp: `torlnk mcp
+
+  an MCP server on stdio, for agent clients like Claude Desktop and Claude
+  Code; point the client at this command (see the README's MCP section for the
+  exact config)
+
+tools
+  search_media             find a release; says whether to download or ask
+  start_download           begin a download (a task where the client has them)
+  get_download             status, and the file paths once it finishes
+  cancel_download          stop it, keeping partial files
+
+behaviour
+  workers                  each download runs in a child process that exits
+                           when done; nothing seeds, nothing uses the network
+                           while idle
+  session                  closing the client stops the downloads; ids do not
+                           survive a restart
+
+flags
+  --interface <name|ip>    bind the searches and workers to one interface:
+                           torlnk help network
 `,
   network: `network, binding to a VPN or interface
 
