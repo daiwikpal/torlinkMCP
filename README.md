@@ -1,147 +1,99 @@
-<p align="center">
-  <img src="https://git.bairon.dev/baairon/torlink/raw/branch/main/preview/splash.svg" alt="torlink, curated torrents straight from your terminal" style="max-width: 832px; width: 100%; height: auto;">
-</p>
+# torlink
 
-Finding a torrent these days sucks. One site is a minefield of fake download buttons. Another hides the real link under a popup that spawns two more tabs. And after all that, half the results are dead, zero seeders.
+A BitTorrent **MCP server** — search for a release and download it, straight from any MCP client (Claude Desktop, Claude Code, ollmcp). Derived from [baairon/torlink](https://github.com/baairon/torlink) (MIT); this repo is the fork cut down to just the server.
 
-torlink is a torrent finder that lives in your terminal, with zero setup and nothing to configure. One search checks a short, curated list of reputable sources at once, and whatever you pick downloads straight to your computer. The files are yours, saved to your downloads folder.
+An agent asks for something, torlink searches a short curated list of sources, ranks the releases, and downloads the pick with WebTorrent — each download in its own worker process that exits when done.
 
-## Get started
+## Requirements
 
-1. **Install Node** (from [nodejs.org](https://nodejs.org)), it's all torlink needs.
-2. **Open your terminal.**
-3. **Start it:**
+- **Node.js v22.15+** (v22.0–22.14 works but can't do the WebRTC opt-out)
 
-   ```sh
-   npx torlnk
-   ```
+## Build
 
-That's the only thing you'll type. torlink opens straight to a search bar: search for what you want, paste in a magnet link or a bare infohash, drag a `.torrent` file from your file manager onto the window, or just press Enter on an empty box to browse the curated library. From there it's all keypresses, nothing to memorize, and `?` brings up the full list anytime.
+```sh
+npm install
+npm run build
+```
 
-## Finding something
+Produces `dist/cli.cjs` — the entry point clients run.
 
-Type what you're looking for and press Enter. Results stream in from every source as they answer, tagged with size and how many people are sharing each one, so you can see what'll come down fast. Arrow to a result and press `d` to save it, or press space on several rows and then `d` to download them together. `shift+d` picks a folder for the current result or marked batch.
+## Use it with a client
 
-<p align="center">
-  <img src="https://git.bairon.dev/baairon/torlink/raw/branch/main/preview/browse.svg?v=1.10.0" alt="torlink's browse view with two results marked for a batch download" style="max-width: 832px; width: 100%; height: auto;">
-</p>
-
-## Your downloads
-
-Active downloads sit up top with their progress, speed, and time left; when one finishes it drops into Recently downloaded just below, so the list stays tidy. Everything's still there when you come back, and anything interrupted picks up where it left off.
-
-Downloads run in the background while you keep searching, so you can queue up as many as you want. They save to your downloads folder, and the Downloads pane keeps tabs on each one; press `o` anytime to change where that is, or use `shift+d` to send a result or marked batch somewhere else without changing the default. When something finishes it keeps seeding automatically so the next person can find it too, and the Seeding tab lets you pause or stop that anytime.
-
-<p align="center">
-  <img src="https://git.bairon.dev/baairon/torlink/raw/branch/main/preview/downloads.svg?v=1.10.0" alt="torlink's Downloads pane: live progress on top, recently downloaded below" style="max-width: 832px; width: 100%; height: auto;">
-</p>
-
-When a download comes with several videos or tracks, torlink drops a `playlist.m3u` into each folder holding more than one, so a course split into modules plays straight through in order. Run `torlnk --no-playlist` if you'd rather it didn't.
-
-## What it searches
-
-A short, hand-picked list of trusted sources:
-
-| Category | Sources |
-| --- | --- |
-| Games | FitGirl |
-| Movies | YTS, The Pirate Bay, BitTorrented |
-| TV | EZTV, The Pirate Bay, BitTorrented |
-| Anime | Nyaa, SubsPlease |
-
-Games are the only category that can run code, so they come from FitGirl alone, a repacker with a long, trusted track record; everything else is plain video and subtitles. If a source is down, the search carries on without it, and torlink tells you which one is offline.
-
-You can add your own indexers too. Point torlink at any search that answers with a feed, and its results show up beside the built-in sources, tagged with the name you gave it. `torlnk help config` shows how.
-
-Indexers go in torlink's `config.json`. So does `"corners": "square"`, if you'd rather have square boxes than round ones.
-
-## Headless
-
-torlink also runs without the TUI, for servers and seedboxes:
-
-    torlnk search "<query>" [--category games|movies|tv|anime]
-                            print one JSON document of merged search results
-    torlnk seed <path>    share files you already have
-    torlnk watch <dir>    download anything dropped into a folder
-    torlnk serve          take magnets over HTTP
-    torlnk files          stream finished downloads over HTTP
-    torlnk attach         keep the TUI alive across ssh sessions
-
-Add `--daemon` to keep seed, watch, serve, or files running after you log out; `torlnk --help` has the full list of modes and flags.
-
-### Sharing something of your own
-
-Everything else starts with a torrent someone else made. `seed` goes the other way:
-
-    torlnk seed ./album
-
-It turns the folder into a torrent, saves `album.torrent` next to it, prints the magnet, and starts sharing right away. Send anyone the magnet and they pull the files from you.
-
-### Driving it over HTTP
-
-`serve` takes a magnet or a `.torrent` you already have:
-
-    POST /add {"magnet":"magnet:?xt=..."}
-    POST /add {"torrent":"<base64>"}
-
-Either can carry a `seedTime` for that one torrent, in the same grammar as `--seed-time` (`"30d"`, `"2h"`; `0` means never stop). It wins over the daemon-wide flag, so a box that normally drops seeds after a couple of hours can keep one release alive for a month. Change it later, or on something already downloading, through the control endpoint; `GET /downloads` reports the limit and when it falls due (`seedUntil`):
-
-    POST /control {"id":"<info hash>","action":"seed-time","seedTime":"30d"}
-
-### Binding to a VPN or interface
-
-If torrents should only ever leave through one interface, name it:
-
-    torlnk serve --interface wg0 --peer-port 51413
-
-Every peer, tracker, DHT and search socket is bound to that interface's IPv4 address, and the fixed peer port is the one to forward. If the interface drops, downloads and seeds pause instead of taking another route, and pick up on their own when it is back. The same flags work on `watch`, `seed` and the TUI, or as `TORLINK_INTERFACE`, `TORLINK_PEER_PORT` and `TORLINK_DHT_PORT`, with nothing new on screen. `serve` reports the state on `GET /network` and takes changes on `POST /network` without a restart. torlink knows nothing about any particular VPN, only the interface; `torlnk help network` has the details and limits.
-
-## MCP server (for Claude and other agents)
-
-`torlnk mcp` speaks MCP over stdio, so an agent client can ask for a movie, show or anime and get a file back. Build first (`npm install && npm run build`), then point the client at it — desktop apps often lack your shell's `PATH`, so use absolute paths (`which node`):
+**Claude Desktop** — add to `claude_desktop_config.json`:
 
 ```json
 {
   "mcpServers": {
     "torlink": {
-      "command": "/absolute/path/to/node",
-      "args": ["/absolute/path/to/torlink/dist/cli.cjs", "mcp"]
+      "command": "/ABSOLUTE/PATH/TO/node",
+      "args": ["/ABSOLUTE/PATH/TO/torlink/dist/cli.cjs", "mcp"]
     }
   }
 }
 ```
 
-That goes in `claude_desktop_config.json` for Claude Desktop chat. For Claude Code (terminal or the Desktop Code tab, which can use MCP tasks):
+Desktop apps often lack your shell's `PATH`, so use the full path to Node (`which node`).
+
+**Claude Code:**
 
 ```sh
-claude mcp add --transport stdio torlink -- /absolute/path/to/node /absolute/path/to/torlink/dist/cli.cjs mcp
+claude mcp add torlink -- /ABSOLUTE/PATH/TO/node /ABSOLUTE/PATH/TO/torlink/dist/cli.cjs mcp
 ```
 
-The agent gets four tools: `search_media` finds releases and says whether the pick is clear enough to download or the user should be asked; `start_download` begins a download (as an MCP task where the client supports them); `get_download` reports progress and the file paths once finished; `cancel_download` stops it, keeping partial files. Your own indexers from `config.json` (`torlnk help config`) are searched alongside the built-in ones — worth having, since a built-in index can go down or wall itself off.
+## Tools
 
-Each download runs in a child process that exits the moment it finishes: nothing seeds, and torlink uses no network while idle. Closing the client session stops the downloads and forgets their ids — that is deliberate; the files on disk are yours to keep or delete. To bind searches and downloads to a VPN interface, add `"--interface", "tun0"` (or your interface's name) to the args list; `torlnk help network` covers what that means.
+| Tool | What it does |
+| --- | --- |
+| `search_media` | Find a release (movie / show / anime). Returns a recommendation, alternatives, and near-misses — says whether to download or ask first. |
+| `start_download` | Start a download from a search id. Runs as a task where the client supports them. |
+| `get_download` | Live status; absolute file paths once it finishes. |
+| `cancel_download` | Stop it (idempotent). Partial files are kept for resuming later. |
 
-## Contributing
+## Configuration
 
-To run or work on torlink locally:
+`config.json` is optional. It lives in `~/Library/Preferences/torlink` on macOS, `~/.config/torlink` on Linux and `%APPDATA%\torlink\Config` on Windows; `torlnk help config` prints the exact path. `TORLINK_STATE_DIR` moves it to `config/` under that folder.
 
-1. Clone the repository and open the folder.
-2. Install dependencies:
-   ```sh
-   npm install
-   ```
-3. Run the development version:
-   ```sh
-   npm run dev
-   ```
-   Or build it and run the bundled version:
-   ```sh
-   npm run build
-   npx torlnk
-   ```
+```json
+{
+  "downloadDir": "/Users/you/Downloads/torlink",
+  "trackers": ["udp://tracker.opentrackr.org:1337/announce"],
+  "indexers": [
+    {"name": "mine", "url": "https://host/search?q={query}", "categories": ["movies", "tv"]}
+  ]
+}
+```
 
-Before opening a PR, skim [CONTRIBUTING.md](CONTRIBUTING.md); it lays out the bar with examples from real merged PRs.
+- **downloadDir** — where files land, as an absolute path (`~` is not expanded). Default: `Downloads/torlink` in your home folder.
+- **trackers** — extra trackers every download gets, on top of the magnet's own.
+- **indexers** — your own RSS/Atom search feeds, searched beside the built-ins (YTS, TPB, EZTV, BitTorrented, Nyaa, SubsPlease). If every built-in fails, add your own here — `torlnk help config`.
 
-## Privacy
+## VPN / interface binding
 
-Your files stay on your disk, and nothing routes through a central server; torlink only talks to the torrent network directly. Once a download finishes it keeps seeding by default, sharing it back so the next person can find it just as easily. The network only works because people pass things along, and even a few minutes makes a real difference. If you'd rather not, opt out anytime: open the Seeding tab, press `p` to pause or stop any item, and press it again to pick it back up. Always your call.
+Bind all traffic (searches + workers) to one interface or its IPv4 — a VPN tunnel:
+
+```sh
+node dist/cli.cjs mcp --interface wg0
+```
+
+(or `TORLINK_INTERFACE=wg0`). While the interface is down, downloads pause rather than take another route — fail closed. `torlnk help network` has the details. `TORLINK_NO_UTP` and `TORLINK_NO_WEBRTC` disable uTP / WebRTC peers.
+
+## Behaviour
+
+- **Nothing seeds afterwards.** A worker exits the moment its download completes — uploads happen only *while* downloading (BitTorrent needs them to download at all).
+- **Session-scoped.** Closing the client (stdin ends) stops the server and its downloads; ids don't survive a restart.
+- **One worker per download**, up to 3 at once; partial files stay on disk and a restarted download resumes from them.
+- Workers fork `dist/cli.cjs mcp-worker` — same path clients are configured with.
+- Crashes land in `logs/crash.log` in torlink's data folder (`~/Library/Application Support/torlink` on macOS).
+
+## Dev
+
+```sh
+npm run typecheck   # tsc
+npm test            # vitest (unit + real-process integration tests)
+npm run build       # tsup -> dist/cli.cjs
+npm run dev         # run without building
+```
+
+## License
+
+MIT — see LICENSE.
